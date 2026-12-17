@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    image: crud-docker-demo:latest
+    container_name: crud-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - crud-data:/data
+    restart: unless-stopped
+
+volumes:
+  crud-data:

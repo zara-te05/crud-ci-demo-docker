@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tareas · crud-ci-demo</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --paper: #fffdf8;
+    --ink: #1d1b17;
+    --muted: #7a7468;
+    --line: #e4ddcf;
+    --accent: #c2410c;
+    --high: #b91c1c;
+    --medium: #b45309;
+    --low: #4d7c0f;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  h1 {
+    margin: 0;
+    font: 600 40px/1.1 Georgia, "Times New Roman", serif;
+    letter-spacing: -0.02em;
+  }
+  h1 span { color: var(--accent); }
+  .links a { color: var(--muted); font-size: 13px; margin-left: 14px; text-decoration: none; }
+  .links a:hover { color: var(--ink); }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 28px 0 10px; }
+  .stat { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .stat b { display: block; font: 600 28px/1 Georgia, serif; }
+  .stat small { color: var(--muted); }
+  .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 28px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s ease; }
+
+  form.add { display: flex; gap: 8px; margin-bottom: 18px; }
+  input, select, button { font: inherit; color: inherit; }
+  input[type=text], select {
+    border: 1px solid var(--line); background: var(--paper); border-radius: 10px; padding: 10px 12px;
+  }
+  form.add input { flex: 1; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button {
+    border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer;
+    background: var(--ink); color: var(--paper); font-weight: 600;
+  }
+  button:hover { background: var(--accent); }
+  button.ghost { background: none; color: var(--muted); padding: 6px 8px; font-weight: 400; }
+  button.ghost:hover { color: var(--high); background: none; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--paper); }
+  .seg button { background: none; color: var(--muted); border-radius: 0; padding: 8px 12px; font-weight: 500; }
+  .seg button.on { background: var(--ink); color: var(--paper); }
+  .filters input { flex: 1; min-width: 140px; padding: 8px 12px; }
+  .filters select { padding: 8px 10px; }
+
+  ul { list-style: none; margin: 0; padding: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+  li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  li:first-child { border-top: 0; }
+  li input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  li .title { flex: 1; cursor: text; word-break: break-word; }
+  li.done .title { color: var(--muted); text-decoration: line-through; }
+  li .title input { width: 100%; padding: 4px 8px; }
+  .badge {
+    border: 1px solid currentColor; border-radius: 99px; padding: 1px 10px; font-size: 12px;
+    background: none; font-weight: 600; cursor: pointer;
+  }
+  .badge:hover { background: none; opacity: .7; }
+  .badge.high { color: var(--high); } .badge.medium { color: var(--medium); } .badge.low { color: var(--low); }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+
+  footer { display: flex; justify-content: space-between; margin-top: 14px; color: var(--muted); font-size: 13px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--high); color: #fff; padding: 10px 16px; border-radius: 10px; display: none;
+  }
+  @media (max-width: 560px) {
+    h1 { font-size: 32px; }
+    .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat b { font-size: 22px; }
+    form.add { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tareas<span>.</span></h1>
+    <nav class="links"><a href="/docs">API</a><a href="/health" id="version">…</a></nav>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><b id="s-pending">0</b><small>pendientes</small></div>
+    <div class="stat"><b id="s-done">0</b><small>completadas</small></div>
+    <div class="stat"><b id="s-pct">0%</b><small>de avance</small></div>
+  </section>
+  <div class="bar"><i id="s-bar"></i></div>
+
+  <form class="add" id="add">
+    <input type="text" id="new-title" placeholder="¿Qué hay que hacer?" maxlength="200" required>
+    <select id="new-priority" aria-label="Prioridad">
+      <option value="low">Baja</option>
+      <option value="medium" selected>Media</option>
+      <option value="high">Alta</option>
+    </select>
+    <button type="submit">Agregar</button>
+  </form>
+
+  <div class="filters">
+    <div class="seg" id="state">
+      <button data-v="" class="on">Todas</button>
+      <button data-v="false">Pendientes</button>
+      <button data-v="true">Completadas</button>
+    </div>
+    <select id="f-priority" aria-label="Filtrar por prioridad">
+      <option value="">Cualquier prioridad</option>
+      <option value="high">Alta</option>
+      <option value="medium">Media</option>
+      <option value="low">Baja</option>
+    </select>
+    <input type="text" id="f-q" placeholder="Buscar…" aria-label="Buscar">
+  </div>
+
+  <ul id="list"></ul>
+
+  <footer>
+    <span>Doble clic en una tarea para editarla · clic en la prioridad para cambiarla</span>
+    <button class="ghost" id="clear">Borrar completadas</button>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const LABEL = { low: "Baja", medium: "Media", high: "Alta" };
+const NEXT = { low: "medium", medium: "high", high: "low" };
+const $ = (id) => document.getElementById(id);
+const filters = { done: "", priority: "", q: "" };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const msg = Array.isArray(err.detail) ? err.detail[0].msg : err.detail;
+    throw new Error(msg || `Error ${res.status}`);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(t._h);
+  t._h = setTimeout(() => (t.style.display = "none"), 3000);
+}
+
+async function guard(fn) {
+  try { await fn(); } catch (e) { toast(e.message); }
+  await refresh();
+}
+
+function row(task) {
+  const li = document.createElement("li");
+  if (task.done) li.className = "done";
+
+  const check = document.createElement("input");
+  check.type = "checkbox";
+  check.checked = task.done;
+  check.setAttribute("aria-label", "Completada");
+  check.onchange = () => guard(() =>
+    api(`/tasks/${task.id}`, { method: "PATCH", body: { done: check.checked } }));
+
+  const title = document.createElement("span");
+  title.className = "title";
+  title.textContent = task.title;
+  title.ondblclick = () => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = task.title;
+    input.maxLength = 200;
+    title.replaceChildren(input);
+    input.focus();
+    let finished = false;
+    const finish = (save) => {
+      if (finished) return;
+      finished = true;
+      const value = input.value.trim();
+      if (save && value && value !== task.title) {
+        guard(() => api(`/tasks/${task.id}`, { method: "PATCH", body: { title: value } }));
+      } else {
+        refresh();
+      }
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") finish(true);
+      if (e.key === "Escape") finish(false);
+    };
+    input.onblur = () => finish(true);
+  };
+
+  const badge = document.createElement("button");
+  badge.className = `badge ${task.priority}`;
+  badge.textContent = LABEL[task.priority];
+  badge.title = "Cambiar prioridad";
+  badge.onclick = () => guard(() =>
+    api(`/tasks/${task.id}`, { method: "PATCH", body: { priority: NEXT[task.priority] } }));
+
+  const del = document.createElement("button");
+  del.className = "ghost";
+  del.textContent = "✕";
+  del.setAttribute("aria-label", "Eliminar");
+  del.onclick = () => guard(() => api(`/tasks/${task.id}`, { method: "DELETE" }));
+
+  li.append(check, title, badge, del);
+  return li;
+}
+
+async function refresh() {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) if (v !== "") params.set(k, v);
+  const [tasks, stats] = await Promise.all([
+    api(`/tasks?${params}`),
+    api("/stats"),
+  ]);
+
+  const list = $("list");
+  list.replaceChildren(...tasks.map(row));
+  if (!tasks.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = stats.total ? "Ninguna tarea coincide con el filtro." : "Sin tareas todavía.";
+    list.replaceChildren(li);
+  }
+
+  $("s-pending").textContent = stats.pending;
+  $("s-done").textContent = stats.done;
+  $("s-pct").textContent = `${Math.round(stats.completion_pct)}%`;
+  $("s-bar").style.width = `${stats.completion_pct}%`;
+}
+
+$("add").onsubmit = (e) => {
+  e.preventDefault();
+  const title = $("new-title").value.trim();
+  if (!title) return;
+  guard(async () => {
+    await api("/tasks", { method: "POST", body: { title, priority: $("new-priority").value } });
+    $("new-title").value = "";
+  });
+};
+
+for (const b of $("state").querySelectorAll("button")) {
+  b.onclick = () => {
+    $("state").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    filters.done = b.dataset.v;
+    refresh();
+  };
+}
+$("f-priority").onchange = (e) => { filters.priority = e.target.value; refresh(); };
+let searchTimer;
+$("f-q").oninput = (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { filters.q = e.target.value.trim(); refresh(); }, 250);
+};
+$("clear").onclick = () => guard(() => api("/tasks/completed", { method: "DELETE" }));
+
+api("/health").then((h) => ($("version").textContent = `v${h.version}`)).catch(() => {});
+refresh().catch((e) => toast(e.message));
+</script>
+</body>
+</html>
